@@ -7,6 +7,7 @@ import type { Session } from "@supabase/supabase-js";
 import { localStore, supabase, supabaseEnabled, supabaseStore, type Store } from "@/lib/store";
 import { useLifeInbox } from "@/lib/useLifeInbox";
 import type { Thought, View } from "@/lib/types";
+import { APP_VERSION, EXPERIMENTAL_NOTICE } from "@/lib/version";
 import Auth from "./Auth";
 import Capture from "./Capture";
 import Clarity from "./Clarity";
@@ -128,6 +129,12 @@ function Shell({
             <span className="relative h-3.5 w-3.5 rounded-full bg-white shadow-[0_0_14px_white]" />
           </span>
           <span className="hidden font-semibold tracking-tight sm:inline">Life Inbox</span>
+          <span
+            title={EXPERIMENTAL_NOTICE}
+            className="rounded-full border border-[#d28e05]/50 bg-[#d28e05]/10 px-2 py-0.5 text-[10px] font-medium uppercase tracking-wider text-[#f2c45a]"
+          >
+            Beta
+          </span>
         </button>
 
         <div className="glass flex rounded-full p-1">
@@ -172,6 +179,9 @@ function Shell({
                   className="absolute right-0 top-11 z-40 w-60 rounded-2xl border border-hairline bg-surface-2/95 p-1.5 shadow-2xl backdrop-blur-xl"
                 >
                   {email && <p className="truncate px-3 py-2 text-xs text-ink-3">{email}</p>}
+                  <p className="mx-1 mb-1 rounded-xl bg-[#d28e05]/10 px-3 py-2 text-[11px] leading-snug text-[#f2c45a]">
+                    v{APP_VERSION} · {EXPERIMENTAL_NOTICE}
+                  </p>
                   <MenuItem icon={<Wand2 size={15} />} onClick={() => { inbox.loadExample(); setMenu(false); }}>
                     Cargar mente de ejemplo
                   </MenuItem>

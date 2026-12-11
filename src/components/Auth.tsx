@@ -4,6 +4,7 @@ import { motion } from "motion/react";
 import { ArrowRight, History, LayoutGrid, Mail, Orbit, Sparkles } from "lucide-react";
 import { useState } from "react";
 import { supabase } from "@/lib/store";
+import { EXPERIMENTAL_LABEL, EXPERIMENTAL_NOTICE } from "@/lib/version";
 
 const FEATURES = [
   {
@@ -70,6 +71,9 @@ export default function Auth({ onLocalFallback }: { onLocalFallback: () => void 
             <span className="relative h-6 w-6 rounded-full bg-white shadow-[0_0_24px_white]" />
           </span>
           <p className="text-sm font-medium tracking-wide text-ink-2">Life Inbox</p>
+          <span className="mt-2 inline-block rounded-full border border-[#d28e05]/50 bg-[#d28e05]/10 px-2.5 py-0.5 text-[11px] font-medium text-[#f2c45a]">
+            {EXPERIMENTAL_LABEL}
+          </span>
           <h1 className="mt-3 text-4xl font-semibold tracking-tight sm:text-6xl">
             <span className="bg-gradient-to-b from-white to-white/70 bg-clip-text text-transparent">Empty your mind.</span>{" "}
             <span className="bg-gradient-to-r from-[#9887ef] via-[#a8b4ff] to-[#00a888] bg-clip-text text-transparent">Find clarity.</span>
@@ -89,6 +93,7 @@ export default function Auth({ onLocalFallback }: { onLocalFallback: () => void 
               {guest ? "Preparando tu espacio…" : "Probar sin cuenta"} <ArrowRight size={18} />
             </motion.button>
             <p className="text-xs text-ink-3">Sin registro. Tu espacio de prueba es privado.</p>
+            <p role="note" className="max-w-md text-xs text-[#f2c45a]/90">{EXPERIMENTAL_NOTICE}</p>
           </div>
 
           <div className="mx-auto mt-10 w-full max-w-md">
