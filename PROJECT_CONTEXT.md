@@ -1,7 +1,7 @@
 # Life Inbox — Project Context
 
 > Documento de traspaso para cualquier persona o agente que continúe el proyecto.
-> Léelo completo antes de cambiar código. Última actualización: 2026-12-11.
+> Léelo completo antes de cambiar código. Última actualización: 2026-12-11 (fase 1 de estabilización).
 
 ## 1. Visión del producto
 
@@ -14,6 +14,26 @@ Es un espacio personal de captura, organización y comprensión mental: el únic
 - **Competencia:** Notion, Todoist, Apple Notes, Calendar. La diferenciación está en combinar utilidad práctica, libertad de captura y exploración visual (Mind Space y Life Recap).
 - **Experiencia clave:** un espacio vacío con un globo de texto en el centro (como un buscador). Al enviar, una animación de luz y movimiento convierte el mensaje en una burbuja del color de su categoría.
 - **Idioma:** la interfaz y el clasificador están en español. El eslogan está en inglés.
+
+### Dirección estratégica (decidida el 2026-12-11)
+
+Life Inbox será un **espacio universal de captura, organización y recuperación de pensamientos desde cualquier dispositivo**. Tras Builder Day continúa como producto independiente, con control de versiones y mejoras incrementales.
+
+**Próximo objetivo: Early Beta V0.2.** Requisitos documentados; **ninguno está implementado todavía** y cada uno requiere aprobación antes de empezar:
+
+| # | Requisito V0.2 | Notas para implementarlo |
+|---|---|---|
+| 1 | **PWA instalable** | Manifest, iconos, service worker; captura rápida desde la pantalla de inicio. |
+| 2 | **Sincronización multidispositivo** | Hoy solo se sincroniza al recargar. Usar Supabase Realtime o refresco al volver a la app; definir cómo resolver conflictos (por ejemplo, gana la última escritura por campo). |
+| 3 | **Captura sin conexión** | Hoy se pierde lo capturado sin red (ver §9). Necesita una cola persistente (IndexedDB) de operaciones pendientes con reintento, e ids generados en el cliente (ya existen). |
+| 4 | **Experiencia sensorial** | Animación (ya existe), sonido y vibración (`navigator.vibrate`) **opcionales**, con un ajuste para desactivarlos y respetando `prefers-reduced-motion`. |
+| 5 | **Feedback de usuarios beta** | Un canal dentro de la app (tabla `feedback` con RLS o un formulario externo). No debe incluir automáticamente el contenido de los pensamientos. |
+| 6 | **Aviso de versión experimental, privacidad y términos** | Visible en la landing y en la app; páginas `/privacidad` y `/terminos`; aceptación al crear cuenta. |
+| 7 | **Exportar, eliminar, respaldar y recuperar datos** | Exportar a JSON o Markdown; eliminar la cuenta con todos sus datos (`on delete cascade` ya existe; necesita una Edge Function con la service role); importar un respaldo; posible papelera de reciclaje. |
+| 8 | **CAPTCHA y prevención de abusos** | Turnstile o hCaptcha en el registro anónimo y por correo (Supabase lo soporta de forma nativa); límites de frecuencia; limpieza de usuarios anónimos inactivos. |
+| 9 | **Convertir invitados en cuentas permanentes** | `supabase.auth.updateUser({ email })` sobre la sesión anónima conserva el mismo `uid`, así que los datos se quedan sin migrar. Además, migrar el modo demo local a Supabase. |
+| 10 | **Privacidad en analítica** | **Nunca** enviar el contenido de los pensamientos (ni fragmentos, temas derivados o textos de error que lo contengan) a herramientas de analítica, monitorización o registros. Solo eventos anónimos y agregados (por ejemplo, "pensamiento capturado" con su categoría). |
+| 11 | **WhatsApp como canal de captura** (futuro, exploratorio) | Un webhook (WhatsApp Business API) que llame a una Edge Function, que clasifique e inserte para el usuario vinculado. Implica vincular el número de forma verificada y revisar la privacidad. |
 
 ## 2. Estado y entornos
 
@@ -45,6 +65,7 @@ Navegador (Next.js App Router, todo client-side)
 - **Sin backend propio:** no hay rutas API ni Server Actions. El navegador habla directamente con Supabase usando la *publishable key*, y la seguridad la garantizan RLS y los GRANT en Postgres.
 - **Interfaz `Store`** (`src/lib/store.ts`): `load`, `upsertCategory`, `updateCategory`, `addThoughts`, `updateThought`, `deleteThought` y `clearAll`. Tiene dos implementaciones intercambiables.
 - **UI optimista:** el estado de React se actualiza al instante y la escritura remota va después, en una cola serializada (`enqueue` en `useLifeInbox.ts`). Si una escritura falla, aparece un aviso "No se pudo guardar" y el estado local **no** se revierte (ver limitaciones).
+- **Aislamiento en memoria:** `<Shell key={user.id}>` se vuelve a montar cuando cambia la identidad (por ejemplo, de invitado a cuenta con correo en otra pestaña), así los datos en memoria de un usuario nunca aparecen en la sesión de otro.
 - **Ids:** los genera el cliente con `crypto.randomUUID()`. Las tablas aceptan esos ids.
 - **Modos de datos** (`App.tsx`):
   1. **Sin variables de Supabase:** `localStore`, sin login. Sirve para desarrollo rápido.
@@ -90,7 +111,7 @@ El esquema está en `supabase/schema.sql`. Se puede ejecutar varias veces (los `
 - **Prueba de aislamiento:** `node --env-file=.env.local scripts/rls-test.mjs` crea dos invitados anónimos que intentan leer, editar, borrar, suplantar y apropiarse de los datos del otro por REST. Debe terminar en `ALL PASS`. Requiere el acceso anónimo activado.
 - **Claves:** el cliente solo usa la *publishable key*, que es pública por diseño. La *secret* o *service_role key* **nunca** debe ir al repositorio ni al cliente.
 
-### Configuración manual del dashboard de Supabase (no está en el repositorio)
+### Configuración manual del dashboard de Supabase (no está en el repositorio; aplicada el 2026-12-11)
 - Authentication → Sign In / Providers: **Email** activado y **Allow anonymous sign-ins** activado.
 - Authentication → URL Configuration:
   - Site URL: `https://life-inbox-bay.vercel.app`
@@ -166,7 +187,8 @@ Las variables ya están guardadas en el entorno *Production* del proyecto de Ver
 ## 9. Limitaciones conocidas
 
 - **Clasificador:** se basa en reglas en español. No entiende ironía, contexto ni otros idiomas (solo algo de inglés). Falla con frases sin palabras clave, que acaban como "Nota".
-- **Fallos de guardado:** la UI optimista no revierte el cambio. Se muestra un aviso, pero al recargar desaparece lo que no se guardó. Tampoco hay reintentos ni cola offline.
+- **Fallos de guardado (riesgo principal de pérdida de datos):** la UI optimista no revierte el cambio ni reintenta. Se muestra un aviso, pero al recargar desaparece lo que no se guardó. **Comprobado:** un pensamiento capturado sin conexión se pierde al recargar. Lo resuelve el requisito V0.2 n.º 3.
+- **Contenido largo:** la base de datos limita `content` a 5000 caracteres. Los campos de texto tienen `maxLength=5000` para que no se rechace en silencio.
 - **Invitados anónimos:**
   - Si cierran sesión o borran los datos del navegador, pierden su espacio.
   - Aún no hay forma de convertir un invitado en una cuenta con correo.
@@ -180,7 +202,21 @@ Las variables ya están guardadas en el entorno *Production* del proyecto de Ver
 - **Pruebas:** no hay tests automatizados en el repositorio. Solo existe `scripts/rls-test.mjs`; la verificación de la UI se hizo con Playwright desde fuera del repositorio.
 - **Capturas de la landing:** son imágenes estáticas tomadas con los datos de ejemplo. Hay que actualizarlas si cambia la UI.
 
-## 10. Pendientes (priorizados)
+## 10. Fase 1 de estabilización: resultados de pruebas (2026-12-11)
+
+| Prueba | Entorno | Resultado |
+|---|---|---|
+| Aislamiento RLS entre dos usuarios (`scripts/rls-test.mjs`, 16 comprobaciones) | Supabase real | 16/16 PASS |
+| Invitado anónimo: alta, guardado (201), persistencia al recargar, otro invitado no ve los datos | Producción (`main`) | PASS |
+| Cola de escrituras: capturar → completar → crear categoría → recargar | `develop` en local + Supabase | PASS (orden garantizado) |
+| La misma secuencia rápida en `main`, con red normal y con 800 ms de latencia | Producción | No se reprodujo el fallo de orden: el riesgo era teórico y la cola es preventiva |
+| Cerrar sesión como invitado: aviso, cancelar mantiene la sesión, aceptar borra el token | `develop` | PASS |
+| Nuevo invitado en el mismo navegador tras cerrar sesión: uid distinto, no ve datos previos | `develop` | PASS |
+| Regresión de las 4 vistas y de la mente de ejemplo en modo Supabase | `develop` | PASS, sin errores de consola |
+| Captura sin conexión | `develop` | Aviso mostrado; **el pensamiento se pierde al recargar** (riesgo conocido) |
+| Login por correo y redirección en producción | Producción | Pendiente de verificación manual (requiere abrir un correo real) |
+
+## 11. Pendientes (priorizados)
 
 **Estabilidad y producción**
 1. Conectar Vercel con Git (`main` para producción, `develop` para previsualizaciones) y añadir las variables al entorno *Preview*.

@@ -55,6 +55,9 @@ export default function App() {
       <div className="stars" />
       {store ? (
         <Shell
+          // Remount (fresh in-memory state) whenever the identity changes, e.g. guest → email account
+          // in another tab, so one user's thoughts can never linger in another user's session.
+          key={localGuest ? "local-guest" : (session?.user.id ?? "local")}
           store={store}
           email={localGuest ? "Invitado (demo local)" : session?.user.is_anonymous ? "Invitado" : (session?.user.email ?? null)}
           onExit={

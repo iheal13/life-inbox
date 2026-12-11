@@ -72,6 +72,7 @@ export default function ThoughtPanel({
             onChange={(e) => setContent(e.target.value)}
             onBlur={() => content.trim() && content !== thought.content && update({ content: content.trim() })}
             rows={Math.min(8, Math.max(2, Math.ceil(content.length / 38)))}
+            maxLength={5000}
             className="w-full resize-none bg-transparent text-xl leading-relaxed text-ink outline-none"
           />
 

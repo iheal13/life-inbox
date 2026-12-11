@@ -270,6 +270,7 @@ export default function Capture({
                     e.currentTarget.style.height = "auto";
                   }
                 }}
+                maxLength={5000}
                 aria-label="Captura un pensamiento"
                 className="scroll-thin block w-full resize-none bg-transparent text-lg leading-7 text-ink outline-none placeholder:text-transparent"
               />
