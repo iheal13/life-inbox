@@ -57,6 +57,25 @@ export default function App() {
         <Shell
           store={store}
           email={localGuest ? "Invitado (demo local)" : session?.user.is_anonymous ? "Invitado" : (session?.user.email ?? null)}
+          onExit={
+            localGuest
+              ? // Leave the browser-only demo (its data stays in this browser) and go back to the landing.
+                { label: "Salir del modo demo", run: () => setLocalGuest(false) }
+              : session
+                ? {
+                    label: "Cerrar sesión",
+                    run: () => {
+                      // An anonymous user cannot sign back in: signing out abandons that space for good.
+                      if (
+                        session.user.is_anonymous &&
+                        !confirm("Estás como invitado. Si cierras sesión no podrás volver a este espacio. ¿Cerrar sesión de todos modos?")
+                      )
+                        return;
+                      supabase().auth.signOut();
+                    },
+                  }
+                : null
+          }
         />
       ) : (
         <Auth onLocalFallback={() => setLocalGuest(true)} />
@@ -65,7 +84,15 @@ export default function App() {
   );
 }
 
-function Shell({ store, email }: { store: Store; email: string | null }) {
+function Shell({
+  store,
+  email,
+  onExit,
+}: {
+  store: Store;
+  email: string | null;
+  onExit: { label: string; run: () => void } | null;
+}) {
   const inbox = useLifeInbox(store);
   const [view, setView] = useState<View>("capture");
   const [openId, setOpenId] = useState<string | null>(null);
@@ -155,9 +182,15 @@ function Shell({ store, email }: { store: Store; email: string | null }) {
                   >
                     Vaciar todo
                   </MenuItem>
-                  {store.mode === "supabase" && (
-                    <MenuItem icon={<LogOut size={15} />} onClick={() => supabase().auth.signOut()}>
-                      Cerrar sesión
+                  {onExit && (
+                    <MenuItem
+                      icon={<LogOut size={15} />}
+                      onClick={() => {
+                        setMenu(false);
+                        onExit.run();
+                      }}
+                    >
+                      {onExit.label}
                     </MenuItem>
                   )}
                 </motion.div>

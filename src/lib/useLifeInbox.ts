@@ -44,6 +44,17 @@ export function useLifeInbox(store: Store | null) {
 
   const fail = useCallback((e: unknown) => setError(e instanceof Error ? e.message : String(e)), []);
 
+  // All remote writes run strictly in order. Without this, e.g. a thought insert could reach
+  // Supabase before the category it references (FK/RLS rejection), or an edit could run
+  // before the row exists (silently updating 0 rows). A failed job reports and the queue continues.
+  const queueRef = useRef<Promise<void>>(Promise.resolve());
+  const enqueue = useCallback(
+    (job: () => Promise<void>) => {
+      queueRef.current = queueRef.current.then(job).catch(fail);
+    },
+    [fail],
+  );
+
   /** Finds or creates the category for a key (random color for new ones). Mutates the provided list. */
   const ensureCategory = (key: string, name: string, list: Category[], created: Category[]) => {
     let cat = list.find((c) => c.key === key);
@@ -79,38 +90,38 @@ export function useLifeInbox(store: Store | null) {
       catsRef.current = list;
       setCategories(list);
       setThoughts((t) => [...t, thought]);
-      (async () => {
+      enqueue(async () => {
         for (const c of created) await store!.upsertCategory(c);
         await store!.addThoughts([thought]);
-      })().catch(fail);
+      });
       return { thought, category: cat, classification, isNewCategory: isNew };
     },
-    [store, fail],
+    [store, enqueue],
   );
 
   const updateThought = useCallback(
     (id: string, patch: Partial<Thought>) => {
       setThoughts((ts) => ts.map((t) => (t.id === id ? { ...t, ...patch } : t)));
-      store?.updateThought(id, patch).catch(fail);
+      if (store) enqueue(() => store.updateThought(id, patch));
     },
-    [store, fail],
+    [store, enqueue],
   );
 
   const deleteThought = useCallback(
     (id: string) => {
       setThoughts((ts) => ts.filter((t) => t.id !== id));
-      store?.deleteThought(id).catch(fail);
+      if (store) enqueue(() => store.deleteThought(id));
     },
-    [store, fail],
+    [store, enqueue],
   );
 
   const updateCategory = useCallback(
     (id: string, patch: Partial<Category>) => {
       catsRef.current = catsRef.current.map((c) => (c.id === id ? { ...c, ...patch } : c));
       setCategories(catsRef.current);
-      store?.updateCategory(id, patch).catch(fail);
+      if (store) enqueue(() => store.updateCategory(id, patch));
     },
-    [store, fail],
+    [store, enqueue],
   );
 
   const createCategory = useCallback(
@@ -121,10 +132,10 @@ export function useLifeInbox(store: Store | null) {
       const { cat } = ensureCategory(key, name.trim(), list, created);
       catsRef.current = list;
       setCategories(list);
-      created.forEach((c) => store?.upsertCategory(c).catch(fail));
+      created.forEach((c) => store && enqueue(() => store.upsertCategory(c)));
       return cat;
     },
-    [store, fail],
+    [store, enqueue],
   );
 
   const loadExample = useCallback(async () => {
@@ -151,20 +162,18 @@ export function useLifeInbox(store: Store | null) {
     catsRef.current = list;
     setCategories(list);
     setThoughts((t) => [...t, ...newThoughts].sort((a, b) => a.created_at.localeCompare(b.created_at)));
-    try {
+    enqueue(async () => {
       for (const c of created) await store!.upsertCategory(c);
       await store!.addThoughts(newThoughts);
-    } catch (e) {
-      fail(e);
-    }
-  }, [store, fail]);
+    });
+  }, [store, enqueue]);
 
   const clearAll = useCallback(async () => {
     catsRef.current = [];
     setThoughts([]);
     setCategories([]);
-    await store?.clearAll().catch(fail);
-  }, [store, fail]);
+    if (store) enqueue(() => store.clearAll());
+  }, [store, enqueue]);
 
   return {
     categories,
